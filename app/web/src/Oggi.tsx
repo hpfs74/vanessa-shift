@@ -15,6 +15,7 @@ import {
   MONTH_NAMES,
   ROW_NAME,
   isShiftCode,
+  italianHolidays,
   nextDays,
   parseIso,
   rosterOnDay,
@@ -87,6 +88,7 @@ export function Oggi({ today, days, api }: OggiProps) {
         const label = (i === 0 ? 'Oggi, ' : i === 1 ? 'Domani, ' : '') + longDate(d);
         const code = days.get(d)?.code;
         const p = parseIso(d);
+        const holiday = italianHolidays(p.year).get(d);
         const roster = rosters.get(monthKey(p.year, p.month)) ?? null;
         const present =
           code && worked(code) ? rosterOnDay(roster, d, code).filter((e) => worked(e.code)) : [];
@@ -97,6 +99,7 @@ export function Oggi({ today, days, api }: OggiProps) {
         return (
           <article key={d} className="oggi-giorno" aria-label={label}>
             <h3>{label}</h3>
+            {holiday && <p className="oggi-festa">{holiday}</p>}
             {!code ? (
               <p className="hint">Nessun turno inserito</p>
             ) : (

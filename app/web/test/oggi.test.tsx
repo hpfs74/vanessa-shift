@@ -102,6 +102,18 @@ describe('Oggi', () => {
     expect(screen.getAllByText(/non sono ancora state lette/)).toHaveLength(1);
   });
 
+  it('names the holidays, in either year, and only on their own day', () => {
+    renderOggi(turni({ '2027-01-01': 'M' }), async () => null, '2026-12-28');
+    expect(giorno(/1 gennaio/).getByText('Capodanno')).toBeInTheDocument();
+    expect(screen.getAllByText('Capodanno')).toHaveLength(1);
+  });
+
+  it('names a holiday that has no shift entered', () => {
+    renderOggi(new Map(), async () => null, '2026-12-25');
+    expect(giorno(/25 dicembre/).getByText('Natale')).toBeInTheDocument();
+    expect(giorno(/26 dicembre/).getByText('Santo Stefano')).toBeInTheDocument();
+  });
+
   it('loads the roster of both years when the five days cross new year', async () => {
     const GENNAIO: MonthRoster = {
       year: 2027,

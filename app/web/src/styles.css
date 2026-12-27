@@ -417,6 +417,10 @@ tfoot th, tfoot td { background: var(--grey); font-weight: 700; }
 }
 .oggi-giorno h3 { font-size: 0.95rem; margin: 0 0 0.35rem; color: var(--navy); }
 .oggi-giorno p { margin: 0.2rem 0; }
+.oggi-giorno .oggi-festa {
+  width: fit-content; margin-bottom: 0.35rem; padding: 0.1rem 0.5rem; border-radius: 999px;
+  background: var(--holiday); color: #7a1f1f; font-size: 0.8rem; font-weight: 600;
+}
 .oggi-turno { display: flex; align-items: center; gap: 0.5rem; }
 .oggi-codice {
   display: inline-block; min-width: 2.2rem; text-align: center; font-weight: 600;

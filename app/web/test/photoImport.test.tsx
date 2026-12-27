@@ -81,7 +81,7 @@ async function renderWith(
   );
   const { container } = render(
     <PhotoImport
-      year={2026}
+      years={[2026, 2027]}
       existing={existing}
       onRead={onRead}
       onReadRoster={onReadRoster}
@@ -180,6 +180,20 @@ describe('PhotoImport', () => {
     await waitFor(() => {
       expect(container.querySelector('.summary-line')).toHaveTextContent(/1 da sovrascrivere/);
     });
+  });
+
+  it('saves a photo of next year under next year', async () => {
+    const reading = { ...julyReading(), year: 2027 };
+    const anna = { name: 'Anna', row: 2, codes: Array<string>(31).fill('M') };
+    const { onSave, onSaveRoster } = await renderWith(reading, new Map(), {
+      second: secondFor(reading, [anna]),
+    });
+    await screen.findByRole('button', { name: /lette 1 persone/ });
+    await salva();
+    await waitFor(() => expect(onSaveRoster).toHaveBeenCalled());
+    expect(onSave.mock.calls[0]![0][0]).toEqual({ date: '2027-07-17', code: 'M' });
+    expect(onSaveRoster.mock.calls[0]![0]).toMatchObject({ year: 2027, month: 7 });
+    expect(await screen.findByRole('status')).toHaveTextContent('Salvati 15 giorni di Luglio 2027');
   });
 
   it('rejects a photo from another year instead of saving wrong dates', async () => {
@@ -437,7 +451,7 @@ describe('PhotoImport and the second reading', () => {
     const onReadRoster = vi.fn().mockReturnValueOnce(a.promise).mockReturnValueOnce(b.promise);
     render(
       <PhotoImport
-        year={2026}
+        years={[2026, 2027]}
         existing={new Map()}
         onRead={vi.fn().mockResolvedValue({
           reading: julyReading(),
@@ -471,7 +485,7 @@ describe('PhotoImport while the photo is read', () => {
     const onRead = vi.fn(() => new Promise<{ reading: PhotoReading; roster: MonthRoster }>((r) => (settle = r)));
     const { container } = render(
       <PhotoImport
-        year={2026}
+        years={[2026, 2027]}
         existing={new Map()}
         onRead={onRead}
         onReadRoster={() => new Promise<SecondRead>(() => {})}

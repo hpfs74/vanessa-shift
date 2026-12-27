@@ -3,7 +3,7 @@
  * The question she opens the app with is short — "what am I on tomorrow, and
  * who is with me" — and the month grid answers it only after a search. This
  * answers it at a glance, from data already stored: her shifts, which `App`
- * loads for the whole year, and the colleagues' roster of each month the five
+ * loads for every year covered, and the colleagues' roster of each month the five
  * days touch.
  */
 
@@ -28,8 +28,6 @@ const HOW_MANY = 5;
 
 export interface OggiProps {
   today: IsoDate;
-  /** The year the app covers: no roster is asked for outside it. */
-  year: number;
   days: ReadonlyMap<IsoDate, RemoteShift>;
   api: Pick<Api, 'roster'>;
 }
@@ -45,19 +43,19 @@ function longDate(d: IsoDate): string {
 /** A code that is a shift she works: the colleagues only matter on those. */
 const worked = (code: string) => isShiftCode(code) && shift(code).hours > 0;
 
-export function Oggi({ today, year, days, api }: OggiProps) {
+export function Oggi({ today, days, api }: OggiProps) {
   const dates = useMemo(() => nextDays(today, HOW_MANY), [today]);
 
-  // The months the five days touch, one or two, inside the year the app
-  // covers. A roster for another year would never have been stored.
+  // The months the five days touch, one or two, each with its own
+  // year: at the end of December the second one is January of the next.
   const months = useMemo(() => {
     const seen = new Map<string, { year: number; month: number }>();
     for (const d of dates) {
       const p = parseIso(d);
-      if (p.year === year) seen.set(monthKey(p.year, p.month), { year: p.year, month: p.month });
+      seen.set(monthKey(p.year, p.month), { year: p.year, month: p.month });
     }
     return [...seen.values()];
-  }, [dates, year]);
+  }, [dates]);
 
   // Absent while loading; null once known to be missing. A roster that will
   // not load reads as one never read: nothing here is worth an error.

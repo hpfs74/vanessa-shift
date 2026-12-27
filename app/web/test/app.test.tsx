@@ -162,7 +162,7 @@ describe('navigation', () => {
     }
   });
 
-  it('moves between months without leaving the year', async () => {
+  it('moves between months, and stops before the first one covered', async () => {
     const user = userEvent.setup();
     render(<App initialView="calendar" api={fakeApi().api} today={JAN} />);
     expect(await screen.findByRole('heading', { name: /Gennaio 2026/ })).toBeInTheDocument();
@@ -201,12 +201,10 @@ describe('opening on today', () => {
     expect(cell.className).toContain('d-holiday');
   });
 
-  it('falls back to January for a year the rota does not cover', async () => {
-    render(<App initialView="calendar" api={fakeApi().api} today="2031-05-09" />);
-    expect(await screen.findByRole('heading', { name: /Gennaio 2026/ })).toBeInTheDocument();
-    expect(
-      screen.queryAllByRole('button').filter((b) => b.className.includes('is-today')),
-    ).toHaveLength(0);
+  it('opens on the new year by itself once it has begun', async () => {
+    render(<App initialView="calendar" api={fakeApi().api} today="2027-01-01" />);
+    expect(await screen.findByRole('heading', { name: /Gennaio 2027/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^1 Gennaio.*oggi/ })).toBeInTheDocument();
   });
 
   it('marks no day as today when looking at another month', async () => {
@@ -1226,5 +1224,130 @@ describe('the first screen', () => {
     const tabs = within(screen.getByRole('navigation', { name: 'Sezioni' })).getAllByRole('button');
     expect(tabs[0]).toHaveTextContent('Oggi');
     expect(tabs[0]).toHaveAttribute('aria-current', 'true');
+  });
+});
+
+describe('across the new year', () => {
+  const DEC = '2026-12-28';
+  const goTo = async (user: ReturnType<typeof userEvent.setup>, name: RegExp) =>
+    user.click(
+      within(screen.getByRole('navigation', { name: 'Sezioni' })).getByRole('button', { name }),
+    );
+
+  /** Like the real API: answers only the range asked, and refuses more than
+   *  a year in one call. */
+  function rangedApi(initial: RemoteShift[], overrides: RosterOverrides = {}) {
+    const f = fakeApi(initial, EMPTY_PAY_SETTINGS, overrides);
+    const all = f.api.shifts;
+    f.api.shifts = async (from, to) => {
+      if (from.slice(0, 4) !== to.slice(0, 4)) throw new Error('intervallo troppo ampio');
+      return (await all(from, to)).filter((s) => s.date >= from && s.date <= to);
+    };
+    return f;
+  }
+
+  it('the arrows go from December to January and back', async () => {
+    const user = userEvent.setup();
+    const asked: [number, number][] = [];
+    const { api } = rangedApi([{ date: '2027-01-04', code: 'P1' }], {
+      roster: async (y, m) => {
+        asked.push([y, m]);
+        return null;
+      },
+    });
+    render(<App initialView="calendar" api={api} today={DEC} />);
+    await screen.findByRole('heading', { name: 'Dicembre 2026' });
+
+    await user.click(screen.getByRole('button', { name: 'Mese successivo' }));
+    expect(screen.getByRole('heading', { name: 'Gennaio 2027' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^4 Gennaio, turno P1/ })).toBeInTheDocument();
+    await waitFor(() => expect(asked).toEqual([[2026, 12], [2027, 1]]));
+
+    await user.click(screen.getByRole('button', { name: 'Mese precedente' }));
+    expect(screen.getByRole('heading', { name: 'Dicembre 2026' })).toBeInTheDocument();
+  });
+
+  it('stops at the December of next year', async () => {
+    render(<App initialView="calendar" api={fakeApi().api} today="2025-12-31" initialMonth={12} />);
+    await screen.findByRole('heading', { name: 'Dicembre 2026' });
+    expect(screen.getByRole('button', { name: 'Mese successivo' })).toBeDisabled();
+  });
+
+  it('Oggi shows a January shift while it is still December', async () => {
+    const { api } = rangedApi([{ date: '2027-01-01', code: 'M' }]);
+    render(<App api={api} today={DEC} />);
+    const card = within(await screen.findByRole('article', { name: 'venerdì 1 gennaio' }));
+    expect(card.getByText('M')).toBeInTheDocument();
+  });
+
+  it('codes typed by hand go to the year she picked', async () => {
+    const user = userEvent.setup();
+    const { api, bulk } = rangedApi([]);
+    render(<App initialView="bulk" api={api} today={DEC} />);
+    await user.selectOptions(await screen.findByLabelText('Anno'), '2027');
+    await user.selectOptions(screen.getByLabelText('Mese'), '1');
+    await user.type(screen.getByLabelText(/Sequenza/), 'M P');
+    await user.click(screen.getByRole('button', { name: /Salva 2 giorni/ }));
+    await waitFor(() =>
+      expect(bulk).toEqual([
+        [
+          { date: '2027-01-01', code: 'M' },
+          { date: '2027-01-02', code: 'P' },
+        ],
+      ]),
+    );
+    expect(await screen.findByRole('status')).toHaveTextContent('Salvati 2 giorni di Gennaio 2027');
+  });
+
+  it('the summary and the pay simulation can change year', async () => {
+    const user = userEvent.setup();
+    const { api } = rangedApi([
+      { date: '2026-12-01', code: 'M' },
+      { date: '2027-01-04', code: 'P1' },
+    ]);
+    render(<App initialView="summary" api={api} today={DEC} />);
+    await screen.findByRole('heading', { name: 'Riepilogo 2026' });
+    await user.selectOptions(screen.getByLabelText('Anno'), '2027');
+    expect(screen.getByRole('heading', { name: 'Riepilogo 2027' })).toBeInTheDocument();
+    expect(screen.getByText('8 ore')).toBeInTheDocument();
+
+    await goTo(user, /Stipendio/);
+    expect(screen.getByRole('heading', { name: 'Simulazione 2027' })).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText('Anno'), '2026');
+    expect(screen.getByRole('heading', { name: 'Simulazione 2026' })).toBeInTheDocument();
+  });
+
+  it("a roster for the same month of next year does not replace the one on screen", async () => {
+    const user = userEvent.setup();
+    const reading: PhotoReading = {
+      month: 12,
+      year: 2027,
+      found: true,
+      foundName: 'Vanessa',
+      foundRow: 1,
+      days: Array.from({ length: 31 }, (_, i) => ({ day: i + 1, code: 'M', confident: true })),
+    };
+    const roster = (year: number, name: string): MonthRoster => ({
+      year,
+      month: 12,
+      people: [{ name, row: 2, codes: Array<string>(31).fill('M') }],
+    });
+    const f = rangedApi([{ date: '2026-12-01', code: 'M' }], {
+      roster: async (y) => roster(y, 'Anna'),
+    });
+    f.api.readPhoto = async () => ({ reading, roster: { ...roster(2027, 'Sara'), people: [] } });
+    f.api.readRoster = async () => secondOf(reading, roster(2027, 'Sara'));
+    render(<App initialView="bulk" api={f.api} today={DEC} />);
+    await user.upload(
+      await screen.findByLabelText(/Leggi da una foto/i),
+      new File(['finta'], 'foglio.jpeg', { type: 'image/jpeg' }),
+    );
+    await screen.findByRole('button', { name: /lette 1 persone/ });
+    await user.click(screen.getByRole('button', { name: /Salva 31 giorni/ }));
+    await waitFor(() => expect(f.rosterSaved).toHaveLength(1));
+    await goTo(user, /Calendario/);
+    expect(await screen.findByRole('button', { name: /^1 Dicembre/ })).toHaveAccessibleName(
+      /1 collega con te/,
+    );
   });
 });

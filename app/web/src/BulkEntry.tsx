@@ -13,9 +13,12 @@ import { MONTH_NAMES, parseSequence } from '@vanessa/core';
 import type { PhotoRead } from './api.js';
 import { PhotoImport } from './PhotoImport.js';
 import { SavePlan } from './SavePlan.js';
+import { YearSelect } from './YearSelect.js';
 
 export interface BulkEntryProps {
   year: number;
+  years: readonly number[];
+  onYearChange: (y: number) => void;
   month: number;
   onMonthChange: (m: number) => void;
   existing: ReadonlyMap<IsoDate, ShiftCode>;
@@ -27,6 +30,8 @@ export interface BulkEntryProps {
 
 export function BulkEntry({
   year,
+  years,
+  onYearChange,
   month,
   onMonthChange,
   existing,
@@ -46,7 +51,7 @@ export function BulkEntry({
       <h2>Caricamento rapido</h2>
 
       <PhotoImport
-        year={year}
+        years={years}
         existing={existing}
         onRead={onReadPhoto}
         onReadRoster={onReadRoster}
@@ -59,6 +64,15 @@ export function BulkEntry({
         Scegli il mese e scrivi i codici in fila, uno per giorno a partire dal primo.
         Vanno bene virgole, spazi o a capo. Maiuscole e minuscole sono uguali.
       </p>
+
+      <YearSelect
+        year={year}
+        years={years}
+        onChange={(y) => {
+          onYearChange(y);
+          setSavedCount(null);
+        }}
+      />
 
       <label>
         <span>Mese</span>
@@ -111,6 +125,7 @@ export function BulkEntry({
       <SavePlan
         entries={parsed.entries}
         existing={existing}
+        year={year}
         month={month}
         blocked={blocked}
         savedCount={savedCount}

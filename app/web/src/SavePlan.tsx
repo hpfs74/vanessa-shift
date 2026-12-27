@@ -13,6 +13,7 @@ import { MONTH_NAMES, planChanges } from '@vanessa/core';
 export interface SavePlanProps {
   entries: readonly ParsedEntry[];
   existing: ReadonlyMap<IsoDate, ShiftCode>;
+  year: number;
   month: number;
   /** Days of the month without a shift: shown in the summary, not saved. */
   withoutShift?: number;
@@ -29,6 +30,7 @@ export interface SavePlanProps {
 export function SavePlan({
   entries,
   existing,
+  year,
   month,
   withoutShift = 0,
   blocked = false,
@@ -56,7 +58,7 @@ export function SavePlan({
     <>
       {savedCount !== null && (
         <p className="ok" role="status">
-          Salvati {savedCount} giorni di {MONTH_NAMES[month - 1]}.
+          Salvati {savedCount} giorni di {MONTH_NAMES[month - 1]} {year}.
         </p>
       )}
 

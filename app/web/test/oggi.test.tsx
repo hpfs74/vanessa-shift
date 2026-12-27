@@ -31,7 +31,7 @@ function renderOggi(
   today: IsoDate = OGGI,
 ) {
   const api = { roster: vi.fn(roster) };
-  render(<Oggi today={today} year={2026} days={days} api={api} />);
+  render(<Oggi today={today} days={days} api={api} />);
   return api;
 }
 
@@ -102,9 +102,18 @@ describe('Oggi', () => {
     expect(screen.getAllByText(/non sono ancora state lette/)).toHaveLength(1);
   });
 
-  it('asks for no roster outside the year the app covers', async () => {
-    const api = renderOggi(new Map(), async () => null, '2026-12-30');
-    await screen.findByText(/dicembre non sono ancora state lette/);
-    expect(api.roster.mock.calls.map((c) => [c[0], c[1]])).toEqual([[2026, 12]]);
+  it('loads the roster of both years when the five days cross new year', async () => {
+    const GENNAIO: MonthRoster = {
+      year: 2027,
+      month: 1,
+      people: [{ name: 'Anna', row: 1, codes: Array<string>(31).fill('M') }],
+    };
+    const api = renderOggi(
+      turni({ '2027-01-01': 'M' }),
+      async (y, m) => (y === 2027 && m === 1 ? GENNAIO : null),
+      '2026-12-30',
+    );
+    expect(await giorno(/1 gennaio/).findByText('Con te: Anna (M)')).toBeInTheDocument();
+    expect(api.roster.mock.calls.map((c) => [c[0], c[1]])).toEqual([[2026, 12], [2027, 1]]);
   });
 });

@@ -111,11 +111,18 @@ describe('holidays', () => {
     expect(easter(2000)).toBe('2000-04-23');
   });
 
-  it('2026 has eleven national holidays', () => {
+  it('2026 has twelve national holidays', () => {
     const h = italianHolidays(2026);
-    expect(h.size).toBe(11);
+    expect(h.size).toBe(12);
     expect(h.get('2026-04-06')).toBe("Lunedi dell'Angelo");
     expect(h.get('2026-12-26')).toBe('Santo Stefano');
+  });
+
+  it('4 October is a holiday from 2026, not before', () => {
+    expect(italianHolidays(2025).has('2025-10-04')).toBe(false);
+    expect(italianHolidays(2026).get('2026-10-04')).toBe('San Francesco');
+    // A Monday: without the holiday its hours would be ordinary ones.
+    expect(dayKind('2027-10-04', italianHolidays(2027))).toBe('holiday');
   });
 
   it('when Easter Monday falls on 25 April it is not counted twice', () => {

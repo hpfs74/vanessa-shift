@@ -37,6 +37,8 @@ export function italianHolidays(year: number): Map<IsoDate, string> {
     [toIso(year, 12, 25), 'Natale'],
     [toIso(year, 12, 26), 'Santo Stefano'],
   ]);
+  // National holiday again since 1 January 2026 (law 151/2025).
+  if (year >= 2026) holidays.set(toIso(year, 10, 4), 'San Francesco');
   // When Easter Monday falls on 25 April it is one day, not two:
   // the fixed holiday keeps its name.
   const easterMonday = addDays(easter(year), 1);

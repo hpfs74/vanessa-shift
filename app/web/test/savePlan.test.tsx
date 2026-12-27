@@ -17,6 +17,8 @@ function Harness() {
   return (
     <BulkEntry
       year={2026}
+      years={[2026, 2027]}
+      onYearChange={() => {}}
       month={month}
       onMonthChange={setMonth}
       existing={existing}
@@ -45,6 +47,8 @@ describe('BulkEntry save confirmation', () => {
     render(
       <BulkEntry
         year={2026}
+        years={[2026, 2027]}
+        onYearChange={noop}
         month={1}
         onMonthChange={noop}
         existing={existing}

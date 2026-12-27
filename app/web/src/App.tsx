@@ -22,10 +22,19 @@ import { Oggi } from './Oggi.js';
 import { Profilo } from './Profilo.js';
 import { Summary } from './Summary.js';
 import { Swaps } from './Swaps.js';
+import { YearSelect } from './YearSelect.js';
 import { api as realApi, type Api, type RemoteShift } from './api.js';
 import { esportaMese } from './esportaTurni.js';
 
-const YEAR = 2026;
+/** The year the app was born in: nothing was ever stored before it. */
+const FIRST_YEAR = 2026;
+
+/** Every year from the first to the one after today's: January's sheet
+ *  arrives in December, and the past stays readable. */
+function coveredYears(today: IsoDate): number[] {
+  const last = Math.max(FIRST_YEAR, parseIso(today).year + 1);
+  return Array.from({ length: last - FIRST_YEAR + 1 }, (_, i) => FIRST_YEAR + i);
+}
 
 type View = 'oggi' | 'calendar' | 'bulk' | 'swaps' | 'summary' | 'pay';
 
@@ -54,12 +63,25 @@ export function App({
   initialView = 'oggi',
   today = realToday(),
 }: AppProps) {
-  // Open on the month you are living in. In another year the rota does not
-  // cover, January is the only honest default.
+  // Open on the month you are living in.
   const todayParts = parseIso(today);
-  const [month, setMonth] = useState(
-    initialMonth ?? (todayParts.year === YEAR ? todayParts.month : 1),
-  );
+  const years = useMemo(() => coveredYears(today), [today]);
+  const lastYear = years[years.length - 1]!;
+  const [year, setYear] = useState(Math.max(FIRST_YEAR, todayParts.year));
+  const [month, setMonth] = useState(initialMonth ?? todayParts.month);
+  /** One month back or forward, across new year. */
+  const stepMonth = (by: 1 | -1) => {
+    const next = month + by;
+    if (next < 1) {
+      setYear(year - 1);
+      setMonth(12);
+    } else if (next > 12) {
+      setYear(year + 1);
+      setMonth(1);
+    } else {
+      setMonth(next);
+    }
+  };
   const [view, setView] = useState<View>(initialView);
   const [days, setDays] = useState<Map<IsoDate, RemoteShift>>(new Map());
   const [roster, setRoster] = useState<MonthRoster | null>(null);
@@ -70,13 +92,16 @@ export function App({
   const [profilo, setProfilo] = useState(false);
 
   const reload = useCallback(async () => {
-    const [s, p] = await Promise.all([
-      api.shifts(`${YEAR}-01-01`, `${YEAR}-12-31`),
+    // One call per year: the API refuses a wider range. All of them, not just
+    // the year on screen: Oggi looks past new year, a photo can be of either
+    // year, and a favour owed in December is still owed in January.
+    const [perYear, p] = await Promise.all([
+      Promise.all(years.map((y) => api.shifts(`${y}-01-01`, `${y}-12-31`))),
       api.paySettings(),
     ]);
-    setDays(new Map(s.map((x) => [x.date, x])));
+    setDays(new Map(perYear.flat().map((x) => [x.date, x])));
     setSettings(p);
-  }, [api]);
+  }, [api, years]);
 
   useEffect(() => {
     let alive = true;
@@ -90,14 +115,14 @@ export function App({
     };
   }, [reload]);
 
-  // One month at a time, unlike her own shifts which load for the whole
+  // One month at a time, unlike her own shifts which load by the whole
   // year: twelve months of grid is a large payload for something only ever
   // looked at one month at a time. `alive` keeps a slow answer for a month
   // she has since left from landing after the one she is now looking at.
   useEffect(() => {
     let alive = true;
     api
-      .roster(YEAR, month)
+      .roster(year, month)
       .then((r) => alive && setRoster(r))
       // A roster that will not load is not a reason to lose the calendar:
       // her own shifts, hours and pay are unaffected by it.
@@ -105,7 +130,7 @@ export function App({
     return () => {
       alive = false;
     };
-  }, [api, month]);
+  }, [api, year, month]);
 
   // The views want the day as stored, not just its code: the hour override
   // has to reach the calendar, the summary and the pay simulation alike.
@@ -120,8 +145,8 @@ export function App({
   // Libero produces no event, so a month of Libero and an empty month are the
   // same case: nothing to send.
   const daEsportare = useMemo(
-    () => contaTurniEsportabili(YEAR, month, entries),
-    [month, entries],
+    () => contaTurniEsportabili(year, month, entries),
+    [year, month, entries],
   );
 
   /** The bulk screen only ever sets codes, so it compares codes. */
@@ -204,9 +229,9 @@ export function App({
   const saveRoster = useCallback(
     async (r: MonthRoster) => {
       await api.saveRoster(r);
-      if (r.month === month) setRoster(r);
+      if (r.year === year && r.month === month) setRoster(r);
     },
-    [api, month],
+    [api, year, month],
   );
 
   return (
@@ -240,7 +265,7 @@ export function App({
           {loading && <p className="waiting">Carico i turni…</p>}
 
           {!loading && view === 'oggi' && (
-            <Oggi today={today} year={YEAR} days={days} api={api} />
+            <Oggi today={today} days={days} api={api} />
           )}
 
           {!loading && view === 'calendar' && (
@@ -249,19 +274,19 @@ export function App({
                 <button
                   type="button"
                   aria-label="Mese precedente"
-                  disabled={month === 1}
-                  onClick={() => setMonth((m) => Math.max(1, m - 1))}
+                  disabled={year === FIRST_YEAR && month === 1}
+                  onClick={() => stepMonth(-1)}
                 >
                   ‹
                 </button>
                 <h2>
-                  {MONTH_NAMES[month - 1]} {YEAR}
+                  {MONTH_NAMES[month - 1]} {year}
                 </h2>
                 <button
                   type="button"
                   aria-label="Mese successivo"
-                  disabled={month === 12}
-                  onClick={() => setMonth((m) => Math.min(12, m + 1))}
+                  disabled={year === lastYear && month === 12}
+                  onClick={() => stepMonth(1)}
                 >
                   ›
                 </button>
@@ -271,13 +296,13 @@ export function App({
                 type="button"
                 className="esporta"
                 disabled={daEsportare === 0}
-                onClick={() => esportaMese(YEAR, month, entries)}
+                onClick={() => esportaMese(year, month, entries)}
               >
                 Esporta nel calendario
               </button>
 
               <Calendar
-                year={YEAR}
+                year={year}
                 month={month}
                 shifts={entries}
                 swapped={new Set(records.filter((r) => r.originalCode).map((r) => r.date))}
@@ -291,7 +316,9 @@ export function App({
 
           {!loading && view === 'bulk' && (
             <BulkEntry
-              year={YEAR}
+              year={year}
+              years={years}
+              onYearChange={setYear}
               month={month}
               onMonthChange={setMonth}
               existing={codes}
@@ -303,9 +330,12 @@ export function App({
           )}
 
           {!loading && view === 'swaps' && <Swaps days={records} />}
-          {!loading && view === 'summary' && <Summary year={YEAR} shifts={entries} />}
+          {!loading && (view === 'summary' || view === 'pay') && (
+            <YearSelect year={year} years={years} onChange={setYear} />
+          )}
+          {!loading && view === 'summary' && <Summary year={year} shifts={entries} />}
           {!loading && view === 'pay' && (
-            <Pay year={YEAR} shifts={entries} settings={settings} onChange={changeSettings} />
+            <Pay year={year} shifts={entries} settings={settings} onChange={changeSettings} />
           )}
         </main>
       )}

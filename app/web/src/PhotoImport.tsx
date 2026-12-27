@@ -26,7 +26,9 @@ import { SavePlan } from './SavePlan.js';
 import { resize } from './image.js';
 
 export interface PhotoImportProps {
-  year: number;
+  /** The years the app covers. The one a photo belongs to is on the sheet,
+   *  never the one she happens to be looking at. */
+  years: readonly number[];
   existing: ReadonlyMap<IsoDate, ShiftCode>;
   onRead: (image: string) => Promise<PhotoRead>;
   /** The second reading, started by itself as soon as her row is back. */
@@ -72,7 +74,7 @@ function toReading(l: Reading): PhotoReading {
 }
 
 export function PhotoImport({
-  year,
+  years,
   existing,
   onRead,
   onReadRoster,
@@ -222,9 +224,9 @@ export function PhotoImport({
     setOpen(null);
   };
 
-  // The app covers a single year: dates of a different year would find
-  // nothing to compare against, and would be saved outside the visible calendar.
-  const wrongYear = reading !== null && reading.year !== year;
+  // Dates outside the covered years would find nothing to compare against,
+  // and would be saved where no screen can show them.
+  const wrongYear = reading !== null && !years.includes(reading.year);
 
   return (
     <div className="photo">
@@ -303,8 +305,8 @@ export function PhotoImport({
 
           {wrongYear ? (
             <p className="error" role="alert">
-              Questa foto è del {reading.year}, ma l&apos;app tiene i turni del {year}. Non la
-              posso caricare qui.
+              Questa foto è del {reading.year}, ma l&apos;app tiene i turni dal {years[0]} al{' '}
+              {years[years.length - 1]}. Non la posso caricare qui.
             </p>
           ) : (
             <>
@@ -399,6 +401,7 @@ export function PhotoImport({
               <SavePlan
                 entries={entries}
                 existing={existing}
+                year={reading.year}
                 month={reading.month}
                 withoutShift={reading.codes.filter((c) => c === null).length}
                 savedCount={savedCount}

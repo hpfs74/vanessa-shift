@@ -17,12 +17,18 @@ def test_easter_2011_is_24_april():
     assert common.easter(2011) == date(2011, 4, 24)
 
 
-def test_2026_has_eleven_holidays():
+def test_2026_has_twelve_holidays():
     holidays = common.italian_holidays(2026)
-    assert len(holidays) == 11
+    assert len(holidays) == 12
     assert holidays[date(2026, 4, 6)] == "Lunedi dell'Angelo"
     assert holidays[date(2026, 12, 26)] == "Santo Stefano"
     assert date(2026, 8, 15) in holidays
+
+
+def test_4_october_is_a_holiday_from_2026_not_before():
+    assert date(2025, 10, 4) not in common.italian_holidays(2025)
+    assert common.italian_holidays(2026)[date(2026, 10, 4)] == "San Francesco"
+    assert common.italian_holidays(2027)[date(2027, 10, 4)] == "San Francesco"
 
 
 def test_easter_monday_on_25_april_is_not_counted_twice():

@@ -99,6 +99,9 @@ def italian_holidays(year):
         date(year, 12, 25): "Natale",
         date(year, 12, 26): "Santo Stefano",
     }
+    # National holiday again since 1 January 2026 (law 151/2025).
+    if year >= 2026:
+        holidays[date(year, 10, 4)] = "San Francesco"
     # When Easter Monday falls on 25 April it is one day, not two:
     # the fixed holiday keeps its name.
     holidays.setdefault(easter(year) + timedelta(days=1), "Lunedi dell'Angelo")

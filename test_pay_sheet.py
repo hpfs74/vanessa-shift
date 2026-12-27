@@ -63,9 +63,9 @@ def test_december_holiday_hours(wb):
 
 
 def test_a_month_without_holidays_has_zero_holiday_hours(wb):
-    # In 2026 July, September and October have no national holidays.
+    # In 2026 July and September have no national holidays.
     ws = wb["Stipendio"]
-    for mese in ("Luglio", "Settembre", "Ottobre"):
+    for mese in ("Luglio", "Settembre"):
         assert ws.cell(row=MONTH_ROWS[mese], column=5).value == 0, mese
 
 
